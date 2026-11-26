@@ -3,6 +3,10 @@
 Each TestFlight upload gets a version (tagged `vX.Y.Z` in git) and a build number (the upload time).
 The version shows in the app under **Settings → About**.
 
+## 0.8.1
+
+- Built with Xcode 27 and the iOS 27 SDK, as App Store Connect now requires (no visible changes)
+
 ## 0.8.0
 
 - Holidays are on the calendar: Thanksgiving, Labor Day, Mother's Day, Halloween, the clock changes and more sit at the bottom of the day with a gold star (turn off in Settings → Daily Info)

@@ -101,7 +101,7 @@ private struct SyncStatusRows: View {
 
 /// Presents Apple's standard "Share with…" sheet for the household.
 @MainActor
-final class ShareCoordinator: NSObject, @preconcurrency UICloudSharingControllerDelegate {
+final class ShareCoordinator: NSObject, UICloudSharingControllerDelegate {
     private var persistence: Persistence?
 
     func present(share: CKShare, persistence: Persistence) {

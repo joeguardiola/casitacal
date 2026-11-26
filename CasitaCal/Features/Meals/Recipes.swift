@@ -736,8 +736,9 @@ private struct AddRecipeSheet: View {
                         TextField(isSide ? "e.g. Garlic bread" : "e.g. Grandma's enchiladas", text: $name)
                             .font(.title3)
                             .focused($nameFocused)
+                        let photo = photoData // the label closure is Sendable; copy the value in
                         PhotosPicker(selection: $photoItem, matching: .images) {
-                            if let ui = photoData.flatMap(UIImage.init(data:)) {
+                            if let ui = photo.flatMap(UIImage.init(data:)) {
                                 HStack {
                                     Image(uiImage: ui).resizable().scaledToFill().frame(width: 56, height: 56)
                                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

@@ -127,7 +127,7 @@ final class Persistence {
         }
 
         if !inMemory {
-            historyToken = try? coordinator.currentPersistentHistoryToken(fromStores: nil)
+            historyToken = coordinator.currentPersistentHistoryToken(fromStores: nil)
             remoteObserver = NotificationCenter.default.addObserver(
                 forName: .NSPersistentStoreRemoteChange, object: coordinator, queue: .main
             ) { [weak self] _ in
@@ -215,7 +215,7 @@ final class Persistence {
             try await Task.sleep(for: .seconds(3)) // let sync finish starting up
             let (_, share, _) = try await container.share([h], to: nil)
             let link = share.url?.absoluteString ?? "no url"
-            try? await container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: store)
+            _ = try? await container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: store)
             return "SHARE SCHEMA OK (\(link.prefix(40))…) — cloudkit.share now exists in Development"
         } catch {
             return "SHARE SCHEMA FAILED: \(describe(error))"
