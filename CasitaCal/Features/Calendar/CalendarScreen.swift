@@ -42,7 +42,9 @@ struct CalendarScreen: View {
         let real = store.events.filter {
             EventMapper.isVisible($0, members: memberStore.members, hidden: memberStore.hiddenMemberIDs)
         }
-        return real + daily.feastOverlay(in: overlayRange, existing: store.events, pinned: feastPins.compactMap(\.value))
+        return real
+            + daily.holidayOverlay(in: overlayRange, existing: store.events)
+            + daily.feastOverlay(in: overlayRange, existing: store.events, pinned: feastPins.compactMap(\.value))
     }
 
     /// Month grids show a few days from the months either side.
@@ -53,9 +55,12 @@ struct CalendarScreen: View {
         return DateInterval(start: start, end: end)
     }
 
-    /// Feast days open their story; they have nothing to edit or delete in Google.
+    /// Feast days open their story; they have nothing to edit or delete in Google. Holidays open
+    /// the day's info when it covers them (Coming Up), and otherwise do nothing.
     private func open(_ event: CalendarEvent) {
-        if event.isFeastOverlay {
+        if event.isHoliday {
+            if daily.isOn(.currentEvent) { feastDay = DailyDay(date: event.start) }
+        } else if event.isFeastOverlay {
             feastDay = DailyDay(date: event.start)
         } else {
             selected = event

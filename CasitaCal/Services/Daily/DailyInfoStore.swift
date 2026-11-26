@@ -53,6 +53,8 @@ struct DailyItem: Identifiable, Hashable, Sendable {
     var id: String
     var topic: DailyTopic
     var headline: String
+    /// Shown instead of the topic's title, e.g. "Today" for a holiday that isn't coming up but here.
+    var label: String?
     /// Replaces the caption and headline on the header card when the headline alone says too little.
     var cardLine: String?
     var detail: String?
@@ -77,6 +79,7 @@ final class DailyInfoStore {
         static let topics = "daily.topics"
         static let level = "daily.catholicLevel"
         static let onCalendar = "daily.showFeastsOnCalendar"
+        static let holidaysOnCalendar = "daily.showHolidaysOnCalendar"
     }
 
     private let defaults: UserDefaults
@@ -92,6 +95,11 @@ final class DailyInfoStore {
 
     var showFeastsOnCalendar: Bool {
         didSet { defaults.set(showFeastsOnCalendar, forKey: Key.onCalendar) }
+    }
+
+    /// Thanksgiving, Labor Day and the rest on the calendar. On unless turned off.
+    var showHolidaysOnCalendar: Bool {
+        didSet { defaults.set(showHolidaysOnCalendar, forKey: Key.holidaysOnCalendar) }
     }
 
     private(set) var historyByDay: [String: [HistoryFact]] = [:]
@@ -110,6 +118,7 @@ final class DailyInfoStore {
         enabledTopics = Set((defaults.stringArray(forKey: Key.topics) ?? []).compactMap(DailyTopic.init(rawValue:)))
         catholicLevel = defaults.string(forKey: Key.level).flatMap(CatholicLevel.init(rawValue:)) ?? .feastDays
         showFeastsOnCalendar = defaults.bool(forKey: Key.onCalendar)
+        showHolidaysOnCalendar = defaults.object(forKey: Key.holidaysOnCalendar) as? Bool ?? true
         feastEntries = DailyInfoStore.load("feasts") ?? []
         nationalDays = DailyInfoStore.load("national-days") ?? []
         affirmations = DailyInfoStore.load("affirmations") ?? []
@@ -178,6 +187,28 @@ final class DailyInfoStore {
         return overlay
     }
 
+    /// All-day calendar items for the built-in holidays in `range` (see `CurrentEvents.yearly`).
+    /// A real event with the same title wins.
+    func holidayOverlay(in range: DateInterval, existing: [CalendarEvent]) -> [CalendarEvent] {
+        guard showHolidaysOnCalendar else { return [] }
+        let cal = Calendar.app
+        let first = cal.component(.year, from: range.start), last = cal.component(.year, from: range.end)
+        return (first...max(first, last)).flatMap { CurrentEvents.yearly($0, calendar: DailyDates.calendar) }
+            .compactMap { holiday in
+                // Re-anchor the holiday's date to the app calendar's midnight.
+                let parts = DailyDates.calendar.dateComponents([.year, .month, .day], from: holiday.day)
+                guard let day = cal.date(from: parts), let next = cal.date(byAdding: .day, value: 1, to: day),
+                      range.start < next, day < range.end,
+                      !Self.isOnCalendar(holiday.title, day: day, events: existing) else { return nil }
+                let key = DayKey.from(day)
+                return CalendarEvent(
+                    id: "\(CalendarEvent.holidayIDPrefix)\(holiday.title)-\(key)", title: holiday.title,
+                    start: day, end: next, isAllDay: true, location: nil, notes: holiday.detail, colorId: nil,
+                    taggedMemberIDs: [], recurringEventId: nil, htmlLink: nil, feastOverlayDay: key
+                )
+            }
+    }
+
     static func isOnCalendar(_ title: String, day: Date, events: [CalendarEvent]) -> Bool {
         DayLayout.agenda(events, on: day).contains {
             !$0.isFeastOverlay && $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
@@ -199,6 +230,7 @@ final class DailyInfoStore {
                 DailyItem(
                     id: "event-\(e.title)-\(key)", topic: .currentEvent,
                     headline: away == 0 ? e.title : "\(e.title) \(CurrentEvents.whenText(daysAway: away, day: e.day))",
+                    label: away == 0 ? "Today" : nil,
                     detail: e.detail
                 )
             }

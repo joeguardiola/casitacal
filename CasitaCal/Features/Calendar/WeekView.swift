@@ -86,7 +86,7 @@ private struct WeekDayColumn: View {
                 if !feasts.isEmpty || hasDinner {
                     VStack(spacing: 5) {
                         ForEach(feasts) { feast in
-                            FeastFooter(title: feast.title) { onSelect(feast) }
+                            FeastFooter(title: feast.title, isHoliday: feast.isHoliday) { onSelect(feast) }
                         }
                         if let dinner, let title = dinner.displayTitle {
                             DinnerFooter(title: title, recipe: dinner.recipe ?? dinner.photoRecipe, onOpen: onOpenRecipe)
@@ -180,17 +180,25 @@ private struct WeekDayColumn: View {
 /// bottom of the day like the dinner. Opens the day's story.
 private struct FeastFooter: View {
     let title: String
+    var isHoliday = false
     var onOpen: () -> Void
+
+    private var tint: Color { isHoliday ? Palette.holiday : Palette.feast }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
 
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 7) {
-                LatinCross()
-                    .frame(width: 10, height: 15)
-                    .foregroundStyle(Palette.feast)
-                    .frame(width: 18)
+                Group {
+                    if isHoliday {
+                        Image(systemName: "star.fill").font(.system(size: 12, weight: .semibold))
+                    } else {
+                        LatinCross().frame(width: 10, height: 15)
+                    }
+                }
+                .foregroundStyle(tint)
+                .frame(width: 18)
                 Text(title)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.ink)
@@ -201,11 +209,11 @@ private struct FeastFooter: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            .background(Palette.feast.opacity(0.13), in: shape)
+            .background(tint.opacity(0.13), in: shape)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Feast: \(title)")
+        .accessibilityLabel("\(isHoliday ? "Holiday" : "Feast"): \(title)")
     }
 }
 

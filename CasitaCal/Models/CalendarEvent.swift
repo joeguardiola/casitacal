@@ -15,10 +15,13 @@ struct CalendarEvent: Identifiable, Hashable, Codable, Sendable {
     var taggedMemberIDs: [UUID]
     var recurringEventId: String?
     var htmlLink: String?
-    /// Set on on-device feast days, which are never sent to Google or cached.
+    /// Set on on-device feast days and holidays, which are never sent to Google or cached.
     var feastOverlayDay: String? = nil
 
     var isFeastOverlay: Bool { feastOverlayDay != nil }
+    /// An on-device holiday (Thanksgiving, Labor Day…) rather than a feast.
+    var isHoliday: Bool { isFeastOverlay && id.hasPrefix(Self.holidayIDPrefix) }
+    static let holidayIDPrefix = "holiday-"
 
     static let membersPropertyKey = "casitacal_members"
 

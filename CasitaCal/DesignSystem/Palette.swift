@@ -25,6 +25,8 @@ enum Palette {
     static let family = Color(light: 0x9C8F84, dark: 0xB3A79B)
     /// Catholic feast days, on the calendar and in the daily info.
     static let feast = Color(light: 0x6B5BAE, dark: 0xA99BE0)
+    /// Holidays on the calendar (Thanksgiving, Labor Day…).
+    static let holiday = Color(light: 0xB7832F, dark: 0xE2B866)
 }
 
 extension MemberColor {

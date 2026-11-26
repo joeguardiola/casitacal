@@ -365,3 +365,58 @@ struct FeastOverlayTests {
         #expect(events.first?.isFeastOverlay == false)
     }
 }
+
+@MainActor
+struct HolidayOverlayTests {
+    func store(holidays: Bool = true) -> DailyInfoStore {
+        let s = DailyInfoStore(defaults: UserDefaults(suiteName: "daily-tests-\(UUID().uuidString)") ?? .standard)
+        if !holidays { s.showHolidaysOnCalendar = false }
+        return s
+    }
+
+    /// Thanksgiving week 2026 (Thanksgiving is Thursday the 26th).
+    var week: DateInterval {
+        let c = Calendar.app
+        let start = c.date(from: DateComponents(year: 2026, month: 11, day: 23)) ?? .distantPast
+        return DateInterval(start: start, end: c.date(byAdding: .day, value: 7, to: start) ?? start)
+    }
+
+    @Test func thanksgivingIsOnTheCalendarByDefault() throws {
+        let overlay = store().holidayOverlay(in: week, existing: [])
+        let thanksgiving = try #require(overlay.first { $0.title == "Thanksgiving" })
+        #expect(Calendar.app.dateComponents([.month, .day], from: thanksgiving.start) == DateComponents(month: 11, day: 26))
+        #expect(thanksgiving.isAllDay && thanksgiving.isHoliday && thanksgiving.isFeastOverlay)
+        #expect(overlay.allSatisfy { week.start <= $0.start && $0.start < week.end })
+    }
+
+    @Test func turnedOffShowsNothing() {
+        #expect(store(holidays: false).holidayOverlay(in: week, existing: []).isEmpty)
+    }
+
+    @Test func aRealEventHidesTheHoliday() throws {
+        let day = try #require(Calendar.app.date(from: DateComponents(year: 2026, month: 11, day: 26)))
+        let real = CalendarEvent(id: "g1", title: "thanksgiving", start: day,
+                                 end: Calendar.app.date(byAdding: .day, value: 1, to: day) ?? day,
+                                 isAllDay: true, taggedMemberIDs: [])
+        #expect(!store().holidayOverlay(in: week, existing: [real]).contains { $0.title == "Thanksgiving" })
+    }
+
+    @Test func holidaysAreNotFeastsOrFamily() throws {
+        let holiday = try #require(store().holidayOverlay(in: week, existing: []).first)
+        #expect(EventMapper.members(for: holiday, from: [Member(name: "Thanksgiving", emoji: "🦃", color: .graphite)]).isEmpty)
+        let feast = CalendarEvent(id: "feast-x-2026-11-26", title: "Saint", start: holiday.start, end: holiday.end,
+                                  isAllDay: true, taggedMemberIDs: [], feastOverlayDay: "2026-11-26")
+        #expect(!feast.isHoliday)
+    }
+
+    @Test func aHolidayTodayIsLabeledTodayNotComingUp() throws {
+        let s = store()
+        s.set(.currentEvent, on: true)
+        let day = try #require(Calendar.app.date(from: DateComponents(year: 2026, month: 11, day: 26, hour: 9)))
+        let item = try #require(s.items(for: day).first { $0.headline == "Thanksgiving" })
+        #expect(item.label == "Today")
+        let before = try #require(Calendar.app.date(byAdding: .day, value: -1, to: day))
+        let soon = try #require(s.items(for: before).first { $0.headline.hasPrefix("Thanksgiving") })
+        #expect(soon.headline == "Thanksgiving tomorrow" && soon.label == nil)
+    }
+}

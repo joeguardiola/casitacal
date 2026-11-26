@@ -3,6 +3,11 @@
 Each TestFlight upload gets a version (tagged `vX.Y.Z` in git) and a build number (the upload time).
 The version shows in the app under **Settings → About**.
 
+## 0.8.0
+
+- Holidays are on the calendar: Thanksgiving, Labor Day, Mother's Day, Halloween, the clock changes and more sit at the bottom of the day with a gold star (turn off in Settings → Daily Info)
+- Fixed: the daily card called a holiday that's today "Coming Up"; it now says "Today"
+
 ## 0.7.0
 
 - Slideshow: each photo shows where and when it was taken in the top corner ("Santa Fe, NM · June 14, 2019"); photos without a location show just the date

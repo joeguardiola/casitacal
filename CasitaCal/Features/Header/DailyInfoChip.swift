@@ -52,7 +52,7 @@ struct DailyInfoChip: View {
                 .frame(width: 32)
             VStack(alignment: .leading, spacing: 2) {
                 if item.cardLine == nil {
-                    Text(item.topic.shortTitle)
+                    Text(item.label ?? item.topic.shortTitle)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Palette.inkSecondary)
                         .lineLimit(1)
@@ -183,7 +183,7 @@ struct DailyInfoSheet: View {
     private func itemCard(_ item: DailyItem) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Label { Text(item.topic.title) } icon: { TopicIcon(topic: item.topic, crossHeight: 16) }
+                Label { Text(item.label ?? item.topic.title) } icon: { TopicIcon(topic: item.topic, crossHeight: 16) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(item.topic.tint)
                 Text(item.headline)
@@ -395,6 +395,11 @@ struct DailyInfoSettings: View {
                 }
             } footer: {
                 if isPad { Text("Chosen topics rotate next to the weather. Tap the card for details.") }
+            }
+            Section {
+                Toggle("Show holidays on the calendar", isOn: $daily.showHolidaysOnCalendar)
+            } footer: {
+                Text("U.S. holidays like Thanksgiving and Labor Day, plus Mother's Day, Halloween and the clock changes.")
             }
             if daily.isOn(.catholic) {
                 Section {

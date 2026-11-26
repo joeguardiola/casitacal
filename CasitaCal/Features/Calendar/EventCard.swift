@@ -4,12 +4,16 @@ import SwiftUI
 struct EventStyle {
     let members: [Member]
     private let isFeast: Bool
-    var color: Color { isFeast ? Palette.feast : members.first?.color.strong ?? Palette.family }
+    private let isHoliday: Bool
+    var color: Color {
+        isHoliday ? Palette.holiday : isFeast ? Palette.feast : members.first?.color.strong ?? Palette.family
+    }
     var softColor: Color { color.opacity(0.17) }
 
     init(_ event: CalendarEvent, members all: [Member]) {
         members = EventMapper.members(for: event, from: all)
         isFeast = event.isFeastOverlay
+        isHoliday = event.isHoliday
     }
 }
 
