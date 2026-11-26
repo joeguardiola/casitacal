@@ -104,10 +104,7 @@ final class WeatherStore {
     private func updatePlaceName(for here: CLLocation) async {
         if let placeLocation, placeName != nil, here.distance(from: placeLocation) < 2_000 { return }
         guard let placemark = try? await CLGeocoder().reverseGeocodeLocation(here).first else { return }
-        let town = placemark.locality ?? placemark.subAdministrativeArea
-        let region = placemark.isoCountryCode == "US" ? placemark.administrativeArea : placemark.country
-        let name = [town, region].compactMap { $0 }.joined(separator: ", ")
-        guard !name.isEmpty else { return }
+        guard let name = placemark.shortPlaceName else { return }
         placeName = name
         placeLocation = here
         UserDefaults.standard.set(name, forKey: "weather.placeName")
@@ -195,5 +192,15 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
             self.authContinuation?.resume()
             self.authContinuation = nil
         }
+    }
+}
+
+extension CLPlacemark {
+    /// "Town, ST" in the US, "Town, Country" elsewhere; nil when there's nothing to show.
+    var shortPlaceName: String? {
+        let town = locality ?? subAdministrativeArea
+        let region = isoCountryCode == "US" ? administrativeArea : country
+        let name = [town, region].compactMap { $0 }.joined(separator: ", ")
+        return name.isEmpty ? nil : name
     }
 }

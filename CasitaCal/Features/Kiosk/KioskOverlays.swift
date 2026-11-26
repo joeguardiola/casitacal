@@ -49,6 +49,13 @@ struct SlideshowView: View {
                 }
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
                     .allowsHitTesting(false)
+                if let current {
+                    PhotoCaption(details: current.details)
+                        .id(current.id)
+                        .transition(.opacity)
+                        .padding(40)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
                 infoPanel
                     .padding(40)
             }
@@ -59,12 +66,15 @@ struct SlideshowView: View {
                 guard !order.isEmpty else { current = nil; return }
                 let size = CGSize(width: geo.size.width * 2, height: geo.size.height * 2)
                 while !Task.isCancelled {
-                    let next = await photos.image(for: order[index % order.count], size: size)
+                    let id = order[index % order.count]
+                    async let details = photos.details(for: id)
+                    let next = await photos.image(for: id, size: size)
                     if let next {
                         let backdrop = await SlideshowFit.backdrop(of: next)
+                        let caption = await details
                         zoom = false
                         withAnimation(.easeInOut(duration: 1.2)) {
-                            current = SlideshowFrame(photo: next, backdrop: backdrop)
+                            current = SlideshowFrame(photo: next, backdrop: backdrop, details: caption)
                         }
                         withAnimation(.linear(duration: Self.secondsPerPhoto + 2)) { zoom = true }
                     }
@@ -130,6 +140,32 @@ private struct SlideshowFrame: Identifiable {
     let id = UUID()
     let photo: UIImage
     let backdrop: UIImage?
+    let details: PhotoLibrary.Details
+}
+
+/// A quiet "where · when" line in the corner, e.g. "Santa Fe, NM · June 14, 2019".
+private struct PhotoCaption: View {
+    let details: PhotoLibrary.Details
+
+    var body: some View {
+        if details.taken != nil || details.place != nil {
+            HStack(spacing: 6) {
+                if let place = details.place {
+                    Image(systemName: "mappin.and.ellipse").imageScale(.small)
+                    Text(place)
+                }
+                if details.place != nil, details.taken != nil { Text("·") }
+                if let taken = details.taken {
+                    Text(taken, format: .dateTime.month(.wide).day().year())
+                }
+            }
+            .font(.title3.weight(.medium))
+            .lineLimit(1)
+            .foregroundStyle(.white.opacity(0.8))
+            .shadow(color: .black.opacity(0.6), radius: 6)
+            .allowsHitTesting(false)
+        }
+    }
 }
 
 /// One slide. Photos close to the screen's shape fill it; anything else is shown whole over a blurred

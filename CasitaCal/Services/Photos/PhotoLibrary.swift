@@ -1,3 +1,4 @@
+import CoreLocation
 import Observation
 import Photos
 import UIKit
@@ -78,6 +79,29 @@ final class PhotoLibrary {
         var ids: [String] = []
         PHAsset.fetchAssets(in: collection, options: options).enumerateObjects { a, _, _ in ids.append(a.localIdentifier) }
         assetIDs = ids
+    }
+
+    /// When and where a photo was taken, for the slideshow caption. Either part may be missing
+    /// (screenshots, scans, or photos shared without location).
+    struct Details: Equatable {
+        var taken: Date?
+        var place: String?
+    }
+
+    private var placeCache: [String: String] = [:]
+
+    func details(for assetId: String) async -> Details {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetId], options: nil).firstObject else { return Details() }
+        var details = Details(taken: asset.creationDate)
+        if let location = asset.location {
+            if let cached = placeCache[assetId] {
+                details.place = cached
+            } else if let name = try? await CLGeocoder().reverseGeocodeLocation(location).first?.shortPlaceName {
+                placeCache[assetId] = name // failures aren't cached, so an offline moment retries next time round
+                details.place = name
+            }
+        }
+        return details
     }
 
     /// Loads one image, downloading from iCloud if needed (shared albums live in the cloud).
