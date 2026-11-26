@@ -78,7 +78,19 @@ final class KioskController {
     private func modeChanged(from old: Mode) {
         if mode != .slideshow { isManualSlideshow = false }
         if old != .active && mode == .active { wakeCount += 1 }
+        if old == .active { dismissPresentations() }
         updatePresence()
+    }
+
+    /// Closes any open sheet, popover or alert (e.g. a Daily Moment), which would otherwise stay on
+    /// top of the slideshow or night clock. The kiosk only goes idle after minutes without a touch,
+    /// so nobody is mid-way through using it.
+    private func dismissPresentations() {
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows where window.rootViewController?.presentedViewController != nil {
+                window.rootViewController?.dismiss(animated: false)
+            }
+        }
     }
 
     private func updatePresence() {
