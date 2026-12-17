@@ -24,15 +24,25 @@ struct KioskOverlay: View {
 }
 
 /// Full-screen crossfading photos with the time, weather and what's next.
+/// Swipe left or right for the next or previous photo; the heart in the corner favorites or
+/// unfavorites the photo; any other tap goes back to the dashboard.
 struct SlideshowView: View {
     @Environment(PhotoLibrary.self) private var photos
     @Environment(EventStore.self) private var events
     @Environment(MemberStore.self) private var members
+    @Environment(KioskController.self) private var kiosk
 
     @State private var current: SlideshowFrame?
     @State private var index = 0
     @State private var order: [String] = []
     @State private var zoom = false
+    /// Bumps for every new slide; restarts the timer, so a swipe gets a full turn on screen.
+    @State private var slide = 0
+    /// The side a swiped-to photo slides in from (nil for the timer's crossfade).
+    @State private var edge: Edge?
+    /// Photos unfavorited while showing the Favorites album: left out once you move past them.
+    @State private var dropOnLeave: Set<String> = []
+    @State private var favoriteFailed = false
 
     static let secondsPerPhoto: Double = 10
 
@@ -43,49 +53,125 @@ struct SlideshowView: View {
                 if let current {
                     SlideshowPhoto(frame: current, screen: geo.size, zoom: zoom)
                         .id(current.id)
-                        .transition(.opacity)
-                } else {
+                        .transition(photoTransition)
+                } else if photos.assetIDs.isEmpty || order.isEmpty {
                     emptyState
                 }
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
                     .allowsHitTesting(false)
                 if let current {
-                    PhotoCaption(details: current.details)
-                        .id(current.id)
-                        .transition(.opacity)
-                        .padding(40)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    HStack(alignment: .center, spacing: 4) {
+                        PhotoCaption(details: current.details)
+                            .id(current.id)
+                            .transition(.opacity)
+                        if let isFavorite = current.isFavorite {
+                            FavoriteHeart(isFavorite: isFavorite, failed: favoriteFailed, action: toggleFavorite)
+                        }
+                    }
+                    .padding(.top, 28)
+                    .padding(.leading, 28)
+                    .padding(.trailing, current.isFavorite == nil ? 40 : 28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
                 infoPanel
                     .padding(40)
+                    .allowsHitTesting(false) // a tap on the weather or the time still leaves the slideshow
             }
             .ignoresSafeArea()
+            .contentShape(Rectangle())
+            .gesture(
+                TapGesture()
+                    .exclusively(before: DragGesture(minimumDistance: 10))
+                    .onEnded { value in
+                        switch value {
+                        case .first:
+                            kiosk.registerInteraction()
+                        case .second(let drag):
+                            guard let swipe = SlideshowStep.swipe(drag.translation) else {
+                                kiosk.registerInteraction() // a drag up or down counts as a tap
+                                return
+                            }
+                            kiosk.noteSlideshowActivity()
+                            move(by: swipe == .next ? 1 : -1, from: swipe == .next ? .trailing : .leading)
+                        }
+                    }
+            )
             .task(id: photos.assetIDs) {
                 order = photos.assetIDs.shuffled()
                 index = 0
-                guard !order.isEmpty else { current = nil; return }
-                let size = CGSize(width: geo.size.width * 2, height: geo.size.height * 2)
-                while !Task.isCancelled {
-                    let id = order[index % order.count]
-                    async let details = photos.details(for: id)
-                    let next = await photos.image(for: id, size: size)
-                    if let next {
-                        let backdrop = await SlideshowFit.backdrop(of: next)
-                        let caption = await details
-                        zoom = false
-                        withAnimation(.easeInOut(duration: 1.2)) {
-                            current = SlideshowFrame(photo: next, backdrop: backdrop, details: caption)
-                        }
-                        withAnimation(.linear(duration: Self.secondsPerPhoto + 2)) { zoom = true }
-                    }
-                    try? await Task.sleep(for: .seconds(Self.secondsPerPhoto))
-                    index += 1
-                }
+                edge = nil
+                dropOnLeave = []
+                if order.isEmpty { current = nil }
+                slide += 1
+            }
+            .task(id: slide) {
+                await showSlide(size: CGSize(width: geo.size.width * 2, height: geo.size.height * 2))
             }
         }
         .ignoresSafeArea()
         .statusBarHidden()
         .onAppear { if photos.canRead { photos.reload() } }
+    }
+
+    private var photoTransition: AnyTransition {
+        guard let edge else { return .opacity }
+        return .asymmetric(insertion: .move(edge: edge), removal: .move(edge: edge == .trailing ? .leading : .trailing))
+    }
+
+    /// Loads and shows `order[index]`, then moves on after `secondsPerPhoto` unless a swipe got there first.
+    private func showSlide(size: CGSize) async {
+        guard order.indices.contains(index) else { return }
+        let id = order[index]
+        async let details = photos.details(for: id)
+        let next = await photos.image(for: id, size: size)
+        if let next {
+            let backdrop = await SlideshowFit.backdrop(of: next)
+            let caption = await details
+            guard !Task.isCancelled else { return }
+            zoom = false
+            favoriteFailed = false
+            withAnimation(.easeInOut(duration: edge == nil ? 1.2 : 0.45)) {
+                current = SlideshowFrame(assetId: id, photo: next, backdrop: backdrop, details: caption,
+                                         isFavorite: photos.favoriteState(for: id))
+            }
+            withAnimation(.linear(duration: Self.secondsPerPhoto + 2)) { zoom = true }
+        }
+        try? await Task.sleep(for: .seconds(Self.secondsPerPhoto))
+        guard !Task.isCancelled else { return }
+        move(by: 1, from: nil)
+    }
+
+    private func move(by step: Int, from edge: Edge?) {
+        guard order.indices.contains(index) else { return }
+        let dropping = dropOnLeave.remove(order[index]) != nil
+        (order, index) = SlideshowStep.leave(order, at: index, by: step, dropping: dropping)
+        self.edge = edge
+        if order.isEmpty {
+            withAnimation(.easeInOut(duration: 0.6)) { current = nil }
+            return
+        }
+        slide += 1
+    }
+
+    private func toggleFavorite() {
+        guard let frame = current, let was = frame.isFavorite else { return }
+        kiosk.noteSlideshowActivity()
+        setShownFavorite(!was, for: frame.assetId)
+        favoriteFailed = false
+        Task {
+            do {
+                try await photos.setFavorite(!was, for: frame.assetId)
+            } catch {
+                setShownFavorite(was, for: frame.assetId)
+                if current?.assetId == frame.assetId { favoriteFailed = true }
+            }
+        }
+    }
+
+    private func setShownFavorite(_ favorite: Bool, for assetId: String) {
+        if current?.assetId == assetId { current?.isFavorite = favorite }
+        guard photos.selectedAlbum?.isFavorites == true else { return }
+        if favorite { dropOnLeave.remove(assetId) } else { dropOnLeave.insert(assetId) }
     }
 
     private var emptyState: some View {
@@ -138,9 +224,73 @@ struct SlideshowView: View {
 
 private struct SlideshowFrame: Identifiable {
     let id = UUID()
+    let assetId: String
     let photo: UIImage
     let backdrop: UIImage?
     let details: PhotoLibrary.Details
+    /// nil when the photo can't be favorited (iCloud Shared Album photos).
+    var isFavorite: Bool?
+}
+
+/// A small, quiet heart in the corner: filled for a favorite. Tapping it switches the favorite
+/// in Photos; tap again to undo.
+private struct FavoriteHeart: View {
+    let isFavorite: Bool
+    let failed: Bool
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if failed {
+                Text("Couldn't update")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .shadow(color: .black.opacity(0.6), radius: 6)
+                    .transition(.opacity)
+            }
+            Button(action: action) {
+                Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    .font(.title3.weight(.medium))
+                    .contentTransition(.symbolEffect(.replace))
+                    .foregroundStyle(.white.opacity(isFavorite ? 0.8 : 0.55))
+                    .shadow(color: .black.opacity(0.6), radius: 6)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isFavorite ? "Unfavorite" : "Favorite")
+        }
+        .animation(.easeInOut, value: failed)
+    }
+}
+
+/// The slideshow's swipe and step rules (unit-tested).
+enum SlideshowStep {
+    enum Swipe: Equatable { case next, previous }
+
+    /// How far a finger has to travel sideways for a swipe.
+    static let swipeDistance: CGFloat = 60
+
+    /// Left is next, right is previous. Mostly-sideways only, so a drag up or down still counts as a tap.
+    static func swipe(_ translation: CGSize) -> Swipe? {
+        let across = abs(translation.width)
+        guard across >= swipeDistance, across > abs(translation.height) * 1.5 else { return nil }
+        return translation.width < 0 ? .next : .previous
+    }
+
+    /// The order and index after stepping `step` (+1 or -1) away from `index`, wrapping at both ends.
+    /// When `dropping`, the photo being left is taken out of the order first.
+    static func leave(_ order: [String], at index: Int, by step: Int, dropping: Bool) -> (order: [String], index: Int) {
+        var order = order
+        var i = index
+        if dropping, order.indices.contains(i) {
+            order.remove(at: i)
+            if step > 0 { i -= 1 } // the next photo has slid into this spot
+        }
+        guard !order.isEmpty else { return ([], 0) }
+        let n = order.count
+        return (order, ((i + step) % n + n) % n)
+    }
 }
 
 /// A quiet "where · when" line in the corner, e.g. "Santa Fe, NM · June 14, 2019".

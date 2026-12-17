@@ -104,6 +104,22 @@ final class PhotoLibrary {
         return details
     }
 
+    /// Whether a photo is a favorite, or nil when it can't be changed (iCloud Shared Album photos,
+    /// or ones outside a Limited Access selection).
+    func favoriteState(for assetId: String) -> Bool? {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetId], options: nil).firstObject,
+              asset.canPerform(.properties) else { return nil }
+        return asset.isFavorite
+    }
+
+    /// Marks a photo as a favorite or not, in the Photos library itself (shows in Photos on every device).
+    func setFavorite(_ favorite: Bool, for assetId: String) async throws {
+        try await PHPhotoLibrary.shared().performChanges {
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetId], options: nil).firstObject else { return }
+            PHAssetChangeRequest(for: asset).isFavorite = favorite
+        }
+    }
+
     /// Loads one image, downloading from iCloud if needed (shared albums live in the cloud).
     func image(for assetId: String, size: CGSize, contentMode: PHImageContentMode = .aspectFill) async -> UIImage? {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetId], options: nil).firstObject else { return nil }

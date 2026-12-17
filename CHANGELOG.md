@@ -3,6 +3,12 @@
 Each TestFlight upload gets a version (tagged `vX.Y.Z` in git) and a build number (the upload time).
 The version shows in the app under **Settings → About**.
 
+## 0.9.0
+
+- Slideshow: swipe left for the next photo or right for the previous one
+- Slideshow: a small heart in the top corner favorites or unfavorites the photo in Photos (tap again to undo). Showing Favorites, an unfavorited photo drops out once you move on; iCloud Shared Album photos can't be favorited, so they show no heart
+- A tap anywhere else still goes back to the dashboard
+
 ## 0.8.1
 
 - Built with Xcode 27 and the iOS 27 SDK, as App Store Connect now requires (no visible changes)

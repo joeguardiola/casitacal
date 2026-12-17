@@ -134,6 +134,20 @@ final class KioskController {
         if isDimmed { restoreBrightness() }
     }
 
+    /// A touch somewhere on the window. The slideshow handles its own touches (swipes, the
+    /// favorite heart, and a tap to leave), so the window only wakes the dashboard from the other modes.
+    private func windowTouched() {
+        if Self.windowTouchWakes(mode) { registerInteraction() }
+    }
+
+    nonisolated static func windowTouchWakes(_ mode: Mode) -> Bool { mode != .slideshow }
+
+    /// Someone is browsing the slideshow (a swipe or the heart). A slideshow started by hand then
+    /// keeps going at night while they're at it; one that started by itself carries on as before.
+    func noteSlideshowActivity() {
+        if isManualSlideshow { lastInteraction = Date() }
+    }
+
     /// Show the slideshow right now (the Slideshow button).
     func startSlideshowNow() {
         isManualSlideshow = true
@@ -224,7 +238,7 @@ final class KioskController {
             .compactMap { ($0 as? UIWindowScene)?.keyWindow }
             .first
         guard let window else { return }
-        let r = InteractionRecognizer { [weak self] in self?.registerInteraction() }
+        let r = InteractionRecognizer { [weak self] in self?.windowTouched() }
         window.addGestureRecognizer(r)
         recognizer = r
     }
