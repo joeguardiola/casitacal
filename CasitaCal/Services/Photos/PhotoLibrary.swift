@@ -114,7 +114,14 @@ final class PhotoLibrary {
 
     /// Marks a photo as a favorite or not, in the Photos library itself (shows in Photos on every device).
     func setFavorite(_ favorite: Bool, for assetId: String) async throws {
-        try await PHPhotoLibrary.shared().performChanges {
+        try await PHPhotoLibrary.shared().performChanges(Self.favoriteChange(favorite, for: assetId))
+    }
+
+    /// Photos runs change blocks on its own background queue. A closure written inside this
+    /// main-actor class is main-actor isolated, and Swift 6 crashes when it runs off the main
+    /// thread, so the block is made here, outside the main actor.
+    nonisolated private static func favoriteChange(_ favorite: Bool, for assetId: String) -> @Sendable () -> Void {
+        {
             guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetId], options: nil).firstObject else { return }
             PHAssetChangeRequest(for: asset).isFavorite = favorite
         }

@@ -3,6 +3,10 @@
 Each TestFlight upload gets a version (tagged `vX.Y.Z` in git) and a build number (the upload time).
 The version shows in the app under **Settings → About**.
 
+## 0.9.1
+
+- Fixed: tapping the slideshow heart crashed the app
+
 ## 0.9.0
 
 - Slideshow: swipe left for the next photo or right for the previous one
