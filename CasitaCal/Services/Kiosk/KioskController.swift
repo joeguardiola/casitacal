@@ -1,4 +1,5 @@
 import Observation
+import SwiftUI
 import UIKit
 
 /// Decides what the kitchen display shows when nobody is touching it:
@@ -253,6 +254,20 @@ final class KioskController {
         defaults.set(sleepBrightness, forKey: "kiosk.sleepBrightness")
         defaults.set(darkRoomEnabled, forKey: "kiosk.darkRoom")
         defaults.set(presenceEnabled, forKey: "kiosk.presence")
+    }
+}
+
+/// Spots the app coming back on screen after being in the background (unit-tested).
+/// The return goes background → inactive → active, so the background part has to be remembered.
+struct ReturnFromBackground {
+    private var wasInBackground = false
+
+    /// True when this change completes a return from the background.
+    mutating func changed(from old: ScenePhase, to new: ScenePhase) -> Bool {
+        if old == .background || new == .background { wasInBackground = true }
+        guard new == .active, wasInBackground else { return false }
+        wasInBackground = false
+        return true
     }
 }
 

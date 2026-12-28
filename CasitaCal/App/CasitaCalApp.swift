@@ -12,6 +12,8 @@ struct CasitaCalApp: App {
     @State private var kiosk = KioskController()
     @State private var reminders = RemindersStore()
     @State private var daily = DailyInfoStore()
+    @State private var backgroundTime: BackgroundTime
+    @State private var returning = ReturnFromBackground()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -22,6 +24,10 @@ struct CasitaCalApp: App {
         let auth = GoogleAuth()
         _auth = State(initialValue: auth)
         _events = State(initialValue: EventStore(auth: auth))
+        // From launch, not from a view: iCloud can start the app in the background with no window.
+        let backgroundTime = BackgroundTime()
+        backgroundTime.start(persistence: persistence)
+        _backgroundTime = State(initialValue: backgroundTime)
     }
 
     var body: some Scene {
@@ -54,8 +60,11 @@ struct CasitaCalApp: App {
                 }
                 // Coming back to the app is activity: without this, the slideshow or night clock
                 // covered the screen right away because the last touch was before it went away.
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active && UIDevice.current.userInterfaceIdiom == .pad { kiosk.registerInteraction() }
+                // Only a real return from the background counts: a notification banner or Control Center
+                // can make the app briefly inactive with nobody touching it.
+                .onChange(of: scenePhase) { old, phase in
+                    guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+                    if returning.changed(from: old, to: phase) { kiosk.registerInteraction() }
                 }
         }
     }

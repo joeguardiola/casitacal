@@ -227,6 +227,11 @@ iPadOS's Guided Access keeps the kitchen iPad inside the app:
 
 Also go to **Settings → Display & Brightness → Auto-Lock → Never** while the iPad is plugged in. CasitaCal also keeps the screen awake on its own.
 
+### Keeping notification banners from sticking
+CasitaCal sends no notifications, and iPadOS doesn't let it dismiss another app's. If banners (often from Reminders) stay on screen until swiped away:
+- On the iPad, go to **Settings → Notifications → Reminders → Banner Style** and choose **Temporary**.
+- Or turn **Banners** off there to have none on the kitchen iPad. Your phones still alert you, and Lists keeps working.
+
 ---
 
 ## Setup from scratch

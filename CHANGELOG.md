@@ -3,6 +3,11 @@
 Each TestFlight upload gets a version (tagged `vX.Y.Z` in git) and a build number (the upload time).
 The version shows in the app under **Settings → About**.
 
+## 0.9.2
+
+- Fixed: iOS could shut the app down if it left the screen in the middle of an iCloud sync; it now asks for time to finish first
+- Slideshow and night clock: a notification banner or Control Center no longer counts as a touch, which could hold them off
+
 ## 0.9.1
 
 - Fixed: tapping the slideshow heart crashed the app
